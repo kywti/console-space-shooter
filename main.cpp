@@ -8,19 +8,7 @@
 #include <cmath>
 
 
-struct Enemy {
-    int row;
-    int col;
-    int speed;
-};
-
-struct Player{
-    int row;
-    int col;
-    int speed;
-};
-
-struct Coin{
+struct Entity {
     int row;
     int col;
     int speed;
@@ -38,7 +26,7 @@ int generate_spd(int low, int high) {
   return dist_spd(gen_spd);
 }
 
-void move_player(Player* player){
+void move_player(Entity* player){
   if (GetAsyncKeyState('D') & 0x8000) {
     player->col += player->speed;
   }
@@ -61,7 +49,7 @@ void move_player(Player* player){
       std::cout << "\033[34mL\033[0m";
 }
 
-void move_enemy(std::list<Enemy>* enemies, Player player, int* health) {
+void move_enemy(std::list<Entity>* enemies, Entity player, int* health) {
   for(auto& enemy : *enemies) {
     enemy.col -= enemy.speed;
     if(enemy.col <= 0) {
@@ -81,7 +69,18 @@ void move_enemy(std::list<Enemy>* enemies, Player player, int* health) {
     }
 }
 
-void moveCoin (std::list<Coin>* coins, Player player, int* score) {
+void shoot_enemy(std::list<Entity>* enemies, Entity ammo, int* score) {
+  for(auto& enemy : *enemies) {
+      if (ammo.row == enemy.row && std::abs((enemy.col - ammo.col)/enemy.speed) < 0.8 ) {
+        *score += 1;
+        enemy.col = 180;
+        enemy.row = generate_row(2, 20);
+        enemy.speed = generate_spd(1, 7);
+      }
+    }
+}
+
+void move_coin (std::list<Entity>* coins, Entity player, int* score) {
     for(auto& coin : *coins) {
         coin.col -= coin.speed;
         if(coin.col <= 0) {
@@ -107,23 +106,28 @@ int main() {
   int score = 0;
   int health = 3;
 
-  Player player{10, 10, 1};
+  bool fired = false;
+  bool ammoLocked = false;
 
-  Enemy enemy1{10, 180, 4};
-  Enemy enemy2{7, 180, 5};
-  Enemy enemy3{15, 180, 7};
-  Enemy enemy4{22, 180, 2};
+  Entity player{10, 10, 1};
 
-  Coin coin1{10, 180, 1};
-  Coin coin2{7, 180, 4};
+  Entity ammo{900, 900, 2};
 
-  std::list<Enemy> enemies;
+  Entity enemy1{10, 180, 4};
+  Entity enemy2{7, 180, 5};
+  Entity enemy3{15, 180, 7};
+  Entity enemy4{22, 180, 2};
+
+  Entity coin1{10, 180, 1};
+  Entity coin2{7, 180, 4};
+
+  std::list<Entity> enemies;
   enemies.push_back(enemy1);
   enemies.push_back(enemy2);
   enemies.push_back(enemy3);
   enemies.push_back(enemy4);
 
-  std::list<Coin> coins;
+  std::list<Entity> coins;
   coins.push_back(coin1);
   coins.push_back(coin2);
 
@@ -156,8 +160,27 @@ int main() {
       }
 
       move_player(&player);
-      moveCoin(&coins, player, &score);
+      move_coin(&coins, player, &score);
       move_enemy(&enemies, player, &health);
+
+      if(GetAsyncKeyState(VK_SPACE) && !ammoLocked) {
+        ammo.col = player.col;
+        ammo.row = player.row;
+        fired = true;
+        ammoLocked = true;
+      }
+
+      if(fired) {
+        ammo.col += ammo.speed;
+        shoot_enemy(&enemies, ammo, &score);
+        if(ammo.col > 150) {
+          ammoLocked = false;
+          fired = false;
+        }
+        COORD coord {.X = ammo.col, .Y = ammo.row};
+        SetConsoleCursorPosition(GetStdHandle(STD_OUTPUT_HANDLE), coord);
+        std::cout << "-";
+      }
     }
   }
 
