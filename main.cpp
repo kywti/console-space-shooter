@@ -7,27 +7,23 @@
 #include <list>
 #include <cmath>
 
-#define offset 0.1
 
 struct Enemy {
     int row;
     int col;
     int speed;
-    char shape;
 };
 
 struct Player{
     int row;
     int col;
     int speed;
-    char shape;
 };
 
 struct Coin{
     int row;
     int col;
     int speed;
-    char shape;
 };
 
 int generate_row(int low, int high) {
@@ -62,20 +58,27 @@ void move_player(Player* player){
   }
       COORD coord {.X = player->col, .Y = player->row};
       SetConsoleCursorPosition(GetStdHandle(STD_OUTPUT_HANDLE), coord);
-      //std::cout << player->shape;
-      std::cout << "\033[32mL\033[0m";
+      std::cout << "\033[34mL\033[0m";
 }
 
-void move_enemy(Enemy* enemy) {
-    enemy->col -= enemy->speed;
-    if(enemy->col <= 0) {
-        enemy->col = 180;
-        enemy->row = generate_row(2, 20);
-        enemy->speed = generate_spd(1, 7);
+void move_enemy(std::list<Enemy>* enemies, Player player, int* health) {
+  for(auto& enemy : *enemies) {
+    enemy.col -= enemy.speed;
+    if(enemy.col <= 0) {
+        enemy.col = 180;
+        enemy.row = generate_row(2, 20);
+        enemy.speed = generate_spd(1, 7);
       }
-      COORD coord {.X = enemy->col, .Y = enemy->row};
+      if (player.row == enemy.row && std::abs((enemy.col - player.col)/enemy.speed) < 0.8 ) {
+        *health -= 1;
+        enemy.col = 180;
+        enemy.row = generate_row(2, 20);
+        enemy.speed = generate_spd(1, 7);
+      }
+      COORD coord {.X = enemy.col, .Y = enemy.row};
       SetConsoleCursorPosition(GetStdHandle(STD_OUTPUT_HANDLE), coord);
-      std::cout << enemy->shape;
+      std::cout << '*';
+    }
 }
 
 void moveCoin (std::list<Coin>* coins, Player player, int* score) {
@@ -99,27 +102,20 @@ void moveCoin (std::list<Coin>* coins, Player player, int* score) {
     }
 }
 
-void isColliding(Enemy enemy, Player player, bool* collisionDetected) {
-  if (player.row == enemy.row && std::abs((enemy.col - player.col)/enemy.speed) < 0.8 ) {
-    *collisionDetected = true;
-  }
-}
-
 int main() {
 
   int score = 0;
   int health = 3;
-  bool collisionDetected = false;
 
-  Player player{10, 10, 1, 'L'};
+  Player player{10, 10, 1};
 
-  Enemy enemy1{10, 180, 4, '*'};
-  Enemy enemy2{7, 180, 5, '*'};
-  Enemy enemy3{15, 180, 7, '*'};
-  Enemy enemy4{22, 180, 2, '*'};
+  Enemy enemy1{10, 180, 4};
+  Enemy enemy2{7, 180, 5};
+  Enemy enemy3{15, 180, 7};
+  Enemy enemy4{22, 180, 2};
 
-  Coin coin1{10, 180, 1, 'o'};
-  Coin coin2{7, 180, 4, 'o'};
+  Coin coin1{10, 180, 1};
+  Coin coin2{7, 180, 4};
 
   std::list<Enemy> enemies;
   enemies.push_back(enemy1);
@@ -158,23 +154,10 @@ int main() {
       for(int i=0; i< health; i++) {
         std::cout << 'H';
       }
-      for(auto& enemy : enemies) {
-        isColliding(enemy, player, &collisionDetected);
-        if(collisionDetected){
-            collisionDetected = false;
-            health--;
-        }
-      }
-
 
       move_player(&player);
       moveCoin(&coins, player, &score);
-
-      
-
-      for(auto& enemy : enemies) {
-        move_enemy(&enemy);
-      }
+      move_enemy(&enemies, player, &health);
     }
   }
 
